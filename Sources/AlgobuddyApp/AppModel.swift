@@ -253,6 +253,8 @@ final class AppModel {
     /// also revoke this from System Settings, so it is never cached in
     /// `UserDefaults`.
     private(set) var loginItemStatus: SMAppService.Status = .notRegistered
+    /// Why the last toggle was refused, kept while the status it was tried
+    /// from still holds.
     private(set) var loginItemError: String?
 
     var launchesAtLogin: Bool { loginItemStatus == .enabled }
@@ -298,6 +300,10 @@ final class AppModel {
         Task { [weak self] in
             let status = await Self.queryLoginItemStatus()
             guard let self, query == self.loginStatusQueries else { return }
+            // A refusal describes the toggle as it stood when it was tried.
+            // Once the status moves on, by an approval or a revocation in
+            // System Settings, the message no longer fits what is shown.
+            if status != self.loginItemStatus { self.loginItemError = nil }
             self.loginItemStatus = status
         }
     }

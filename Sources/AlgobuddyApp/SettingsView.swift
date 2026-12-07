@@ -691,6 +691,11 @@ struct LaunchAtLoginRow: View {
             .toggleStyle(.checkbox)
             .disabled(!model.canLaunchAtLogin)
 
+            // One line beneath the toggle at most: the step the user must
+            // take, else the refusal, else the caveat about where the app sits.
+            // A refusal adds nothing while approval is pending, since the step
+            // already says what to do, and the caveat can wait until the
+            // toggle has settled.
             if model.loginItemNeedsApproval {
                 HStack(spacing: 6) {
                     Text("Waiting for approval in System Settings.")
@@ -698,16 +703,12 @@ struct LaunchAtLoginRow: View {
                     Button("Open Login Items") { model.openLoginItemsSettings() }
                         .buttonStyle(.link).font(Typography.secondary)
                 }
-            }
-
-            if let error = model.loginItemError {
+            } else if let error = model.loginItemError {
                 Text(error).font(Typography.secondary).foregroundStyle(.red)
-            }
-
-            // The registration points at wherever the app currently sits, so a
-            // copy running from a build directory quietly breaks the next time
-            // that path changes.
-            if model.canLaunchAtLogin && !model.isInstalledInApplications {
+            } else if model.canLaunchAtLogin && !model.isInstalledInApplications {
+                // The registration points at wherever the app currently sits,
+                // so a copy running from a build directory quietly breaks the
+                // next time that path changes.
                 Text(
                     "algobuddy isn't in an Applications folder. Login items record the app's current location, so move it there with `make install` before relying on this."
                 )

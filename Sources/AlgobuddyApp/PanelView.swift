@@ -83,11 +83,8 @@ struct PanelView: View {
     private func single(_ update: ChainPoller.Update, _ entry: AccountUpdate) -> some View {
         VStack(alignment: .leading, spacing: Spacing.group) {
             // The only account's failure is every account's, so the line
-            // beneath the cards states it once, rather than this section as
-            // well.
-            AccountSection(
-                update: update, entry: entry, statesOwnFailure: false,
-                expectsRewards: model.expectsRewards)
+            // beneath the cards states it once.
+            AccountSection(update: update, entry: entry, expectsRewards: model.expectsRewards)
             // `visibleAlerts`, not this update's own list: during an outage the
             // displayed data is the last good poll, and the outage alert that
             // sets the menu bar symbol lives on the latest failed one. The card
@@ -105,18 +102,27 @@ struct PanelView: View {
         // account too.
         let alerts = model.visibleAlerts.about(entry.address, includingWatchAlerts: true)
         return VStack(alignment: .leading, spacing: Spacing.group) {
-            AccountSection(
-                update: update, entry: entry, statesOwnFailure: true,
-                expectsRewards: model.expectsRewards)
+            // An account never fetched has no facts to show, and an empty
+            // section would still hold its place above the alerts.
+            if entry.account != nil {
+                AccountSection(update: update, entry: entry, expectsRewards: model.expectsRewards)
+            }
             if !alerts.isEmpty {
                 AlertsCard(alerts: alerts, namesAccounts: false)
             }
-            // The panel-wide failure shows here too: one at a stage every
-            // account depends on, or one every account has, as in a full
-            // outage, when this page shows the last good figures. Another
-            // account's own failure is not this page's to state, and one the
-            // section above already states is not said twice.
-            if let failure = model.sharedFailure, failure != entry.failure {
+            // Beneath the alerts, where the single page keeps its line: this
+            // account's own failure, then the panel-wide one, at a stage every
+            // account depends on or one every account has, as in a full outage,
+            // when this page shows the last good figures. Another account's
+            // own failure is not this page's to state, and neither is a
+            // failure the Attention section above already states, nor the
+            // same failure twice.
+            if let failure = entry.failure, !failure.isStated(by: alerts, for: entry.address) {
+                FailureLine(failure: failure)
+            }
+            if let failure = model.sharedFailure, failure != entry.failure,
+                !failure.isStated(by: alerts, for: nil)
+            {
                 FailureLine(failure: failure)
             }
         }
@@ -145,10 +151,14 @@ struct PanelView: View {
     /// age and no alert of their own, so this line is the only sign some
     /// figures are stale or missing. A wholly failed poll leaves the cards
     /// showing the last good data, aging in the header; this line names the
-    /// reason. One account's own failure is not here but beside its own facts.
+    /// reason until the outage has lasted long enough for the Attention
+    /// section to say so, which it then does once. One account's own failure
+    /// is not here but beside its own facts.
     @ViewBuilder
     private var sharedFailureLine: some View {
-        if let failure = model.sharedFailure {
+        if let failure = model.sharedFailure,
+            !failure.isStated(by: model.visibleAlerts, for: nil)
+        {
             FailureLine(failure: failure)
         }
     }
@@ -526,17 +536,13 @@ struct PortfolioCard: View {
     }
 }
 
-/// One watched account's facts: its card and its proposals, as last fetched,
-/// and a quiet line for its own failure where `statesOwnFailure` asks for one.
-/// The page it sits on names the account in its header.
+/// One watched account's facts: its card and its proposals, as last fetched.
+/// The page it sits on names the account in its header and states any
+/// failure beneath its alerts.
 struct AccountSection: View {
     /// The cycle, for the round and round time every account shares.
     let update: ChainPoller.Update
     let entry: AccountUpdate
-    /// Whether this account's own failure belongs here. False on the single
-    /// account page, which states its only account's failure once beneath
-    /// everything.
-    let statesOwnFailure: Bool
     /// Whether proposal figures are on their way. They answer seconds after
     /// the account, so their card keeps its place meanwhile and the panel
     /// does not grow when they come.
@@ -551,9 +557,6 @@ struct AccountSection: View {
                 } else if expectsRewards, !entry.isStale {
                     RewardsCard(rewards: nil)
                 }
-            }
-            if statesOwnFailure, let failure = entry.failure {
-                FailureLine(failure: failure)
             }
         }
     }
@@ -967,7 +970,7 @@ struct AccountRow: View {
     /// The status, then the key countdown, coloured fact by fact.
     private var facts: Text {
         guard let account = entry.account else {
-            return Text(entry.failure?.message ?? "No data").foregroundColor(.secondary)
+            return Text(missingDataText).foregroundColor(.secondary)
         }
         let statusColor: Color =
             account.status != .online && health > .ok ? health.tint : .secondary
@@ -978,6 +981,15 @@ struct AccountRow: View {
                 + Text(keysText).foregroundColor(keysLevel.textTint ?? .secondary)
         }
         return text
+    }
+
+    /// What stands in for the facts of an account never fetched: why, unless
+    /// the Attention section above already says so, and the plain fact
+    /// otherwise.
+    private var missingDataText: String {
+        guard let failure = entry.failure, !failure.isStated(by: alerts, for: entry.address)
+        else { return "No data" }
+        return failure.message
     }
 
     /// How old a stale entry's figures are at `now`, so a row carried over
@@ -1012,7 +1024,7 @@ struct AccountRow: View {
             if let keysText { parts.append(keysText) }
             if let staleText = staleText(now: now) { parts.append(staleText) }
         } else {
-            parts.append(entry.failure?.message ?? "No data")
+            parts.append(missingDataText)
         }
         if let grade = MeterLevel(alerts.map(\.severity).max()).spoken {
             parts.append(grade)

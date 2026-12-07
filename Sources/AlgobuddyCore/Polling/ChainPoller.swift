@@ -51,6 +51,23 @@ public struct PollFailure: Sendable, Equatable {
     }
     public let stage: Stage
     public let message: String
+
+    /// Whether the alerts on display already state this failure, so a line of
+    /// its own would say the same thing twice. Only a failed account fetch
+    /// has an alert: the watch's, once every account has failed for long
+    /// enough, or the account's, once it alone has. The shared stages and the
+    /// rewards query raise none, so their failures are stated by their line
+    /// alone, and so is an account fetch until its alert holds.
+    ///
+    /// - Parameter address: The account the failure belongs to, or nil for
+    ///   one that stands for the whole watch.
+    public func isStated(by alerts: [HealthAlert], for address: AlgorandAddress?) -> Bool {
+        guard stage == .account else { return false }
+        return alerts.contains { alert in
+            alert.id == .chainSourceUnreachable
+                || (alert.id == .accountDataUnavailable && alert.address == address)
+        }
+    }
 }
 
 /// Everything derivable about a set of participation accounts from public chain

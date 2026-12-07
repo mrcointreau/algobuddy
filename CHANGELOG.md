@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.2](https://github.com/mrcointreau/algobuddy/compare/v1.5.1...v1.5.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* state a failure once when the panel or Settings already does ([#53](https://github.com/mrcointreau/algobuddy/issues/53)) ([0841206](https://github.com/mrcointreau/algobuddy/commit/0841206811542e452df0b6f6c7ceff0b9ee7e0fc))
+
 ## [1.5.1](https://github.com/mrcointreau/algobuddy/compare/v1.5.0...v1.5.1) (2026-11-24)
 
 
